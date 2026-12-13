@@ -1,0 +1,1375 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Controle de Frota</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #cbd5e1;
+      --primary: #1d4ed8;
+      --pos: #15803d;
+      --neg: #b91c1c;
+      --disp-bg: #fef3c7;
+      --disp-text: #92400e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+    }
+    header {
+      background: #0f172a;
+      color: #fff;
+      padding: 16px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    header h1 { margin: 0; font-size: 1.2rem; }
+    .status-bar { font-size: 0.82rem; color: #cbd5e1; margin-top: 2px; }
+    .actions, .tabs, .subtabs { display: flex; flex-wrap: wrap; gap: 8px; }
+    .subtabs {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+    }
+    button {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    button:hover { background: #e2e8f0; }
+    button.primary, button.tab.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    button.subtab.active {
+      background: #0f172a;
+      border-color: #0f172a;
+      color: #fff;
+    }
+    button.danger {
+      color: var(--neg);
+      border-color: #fecaca;
+      background: #fef2f2;
+    }
+    main {
+      max-width: 1260px;
+      margin: 20px auto;
+      padding: 0 16px 40px;
+      display: grid;
+      gap: 16px;
+    }
+    .grid-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .label { font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
+    .value { font-size: 1.15rem; font-weight: 700; }
+    .pos { color: var(--pos); }
+    .neg { color: var(--neg); }
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .section-head h2 { margin: 0; font-size: 1rem; }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+    }
+    .form-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: flex-end;
+      margin-bottom: 12px;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+      min-width: 145px;
+    }
+    .field label { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+    input, select {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-size: 0.9rem;
+      background: #fff;
+      color: var(--text);
+      width: 100%;
+    }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td {
+      border-bottom: 1px solid var(--border);
+      padding: 7px 6px;
+      text-align: left;
+      white-space: nowrap;
+    }
+    th { color: var(--muted); font-weight: 600; background: #f8fafc; }
+    td.clickable { cursor: pointer; }
+    td.clickable:hover { background: #eff6ff; }
+    td.disponivel {
+      background: var(--disp-bg);
+      color: var(--disp-text);
+      font-weight: 600;
+    }
+    .pay-day {
+      display: block;
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    tr.year-banner td { background: #e2e8f0; font-weight: 700; }
+    tr.year-total td { background: #f8fafc; font-weight: 700; }
+    .note { font-size: 0.82rem; color: var(--muted); margin-top: 8px; }
+    .fipe-box {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .launch-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 14px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Controle de Frota</h1>
+      <div class="status-bar" id="saveStatus">Salvo automaticamente no navegador</div>
+    </div>
+    <div class="actions">
+      <button type="button" class="primary" id="btnAddCar">+ Novo carro</button>
+      <button type="button" id="btnExportJson">Exportar backup (JSON)</button>
+      <button type="button" id="btnImportJson">Importar backup (JSON)</button>
+      <input type="file" id="importFileInput" accept=".json,application/json" style="display:none">
+      <button type="button" id="btnReset">Restaurar planilha inicial</button>
+    </div>
+  </header>
+
+  <main>
+    <nav class="tabs" id="mainTabs"></nav>
+    <div id="viewContainer"></div>
+  </main>
+
+  <script>
+    (function () {
+      var STORAGE_KEY = "controle_frota_abas_v5";
+      var MONTHS = [
+        "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
+        "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"
+      ];
+
+      function monthIndexOf(monthName) {
+        var idx = MONTHS.indexOf(monthName);
+        if (idx !== -1) return idx;
+        var target = normText(monthName);
+        for (var i = 0; i < MONTHS.length; i++) {
+          if (normText(MONTHS[i]) === target) return i;
+        }
+        return -1;
+      }
+
+      function parseDateSortKey(dateStr) {
+        var s = String(dateStr || "").trim();
+        if (!s) return 0;
+        var parts = s.split(/[\/\-\.]+/).filter(Boolean);
+        if (parts.length < 2) return 0;
+        var day = parseInt(parts[0], 10);
+        var month = parseInt(parts[1], 10);
+        if (!Number.isFinite(day) || !Number.isFinite(month)) return 0;
+        if (day < 1 || day > 31 || month < 1 || month > 12) return 0;
+        var year = 2026;
+        if (parts.length >= 3) {
+          var y = parseInt(parts[2], 10);
+          if (Number.isFinite(y)) {
+            year = y < 100 ? 2000 + y : y;
+          }
+        }
+        return year * 10000 + month * 100 + day;
+      }
+
+      function rowSortKey(year, row) {
+        var y = parseInt(year, 10) || 0;
+        var mIdx = monthIndexOf(row.month);
+        var m = mIdx >= 0 ? mIdx + 1 : 0;
+        var maxDay = 0;
+        if (Array.isArray(row.payDays)) {
+          row.payDays.forEach(function (pd) {
+            var k = parseDateSortKey(pd);
+            if (k > 0) {
+              var dPart = k % 100;
+              if (dPart > maxDay) maxDay = dPart;
+            } else {
+              var n = parseInt(String(pd || "").trim(), 10);
+              if (Number.isFinite(n) && n >= 1 && n <= 31 && n > maxDay) {
+                maxDay = n;
+              }
+            }
+          });
+        }
+        return y * 10000 + m * 100 + maxDay;
+      }
+
+      function normText(s) {
+        return String(s || "")
+          .toLowerCase()
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .trim();
+      }
+
+      function nameTokens(name) {
+        return normText(name)
+          .split(/[^a-z0-9]+/)
+          .filter(Boolean);
+      }
+
+      function pickYearOption(years, fullName) {
+        var tokens = nameTokens(fullName);
+        var yearTokens = tokens.filter(function (tk) {
+          return /^(19|20)\d{2}$/.test(tk);
+        });
+        var best = years[0];
+        var bestScore = -1;
+
+        years.forEach(function (y) {
+          var codeNorm = normText(y.code);
+          var labelNorm = normText(y.name);
+          var combined = codeNorm + " " + labelNorm;
+          var score = 0;
+
+          yearTokens.forEach(function (yt) {
+            if (codeNorm.indexOf(yt) === 0 || combined.indexOf(yt) !== -1) {
+              score += 100;
+            }
+          });
+
+          tokens.forEach(function (tk) {
+            if (tk.length >= 2 && combined.indexOf(tk) !== -1) {
+              score += 10;
+            }
+          });
+
+          if (score > bestScore) {
+            bestScore = score;
+            best = y;
+          }
+        });
+
+        return best;
+      }
+
+      var MONTH_MAP = {
+        "1": "Janeiro", "01": "Janeiro", "jan": "Janeiro", "janeiro": "Janeiro",
+        "2": "Fevereiro", "02": "Fevereiro", "fev": "Fevereiro", "fevereiro": "Fevereiro",
+        "3": "Março", "03": "Março", "mar": "Março", "marco": "Março",
+        "4": "Abril", "04": "Abril", "abr": "Abril", "abril": "Abril",
+        "5": "Maio", "05": "Maio", "mai": "Maio", "maio": "Maio",
+        "6": "Junho", "06": "Junho", "jun": "Junho", "junho": "Junho",
+        "7": "Julho", "07": "Julho", "jul": "Julho", "julho": "Julho",
+        "8": "Agosto", "08": "Agosto", "ago": "Agosto", "agosto": "Agosto",
+        "9": "Setembro", "09": "Setembro", "set": "Setembro", "setembro": "Setembro",
+        "10": "Outubro", "out": "Outubro", "outubro": "Outubro",
+        "11": "Novembro", "nov": "Novembro", "novembro": "Novembro",
+        "12": "Dezembro", "dez": "Dezembro", "dezembro": "Dezembro"
+      };
+
+      function mkRow(month, w1, w2, w3, w4, w5) {
+        return {
+          month: month,
+          weeks: [w1, w2, w3, w4, w5],
+          payDays: ["", "", "", "", ""]
+        };
+      }
+
+      var INITIAL_DATA = {
+        activeTab: "kwid-2019",
+        activeSubTab: "alugueis",
+        cars: [
+          {
+            id: "kwid-2019",
+            name: "KWID ZEN 2019",
+            plate: "",
+            km: "81000",
+            costPrice: 35000,
+            fipeValue: 0,
+            fipeCode: "",
+            fipeLastMonth: "",
+            fipeStatus: "",
+            years: {
+              "2024": [
+                mkRow("Outubro", "500", "500", "500", "500", "500"),
+                mkRow("Novembro", "500", "500", "500", "500", ""),
+                mkRow("Dezembro", "500", "500", "500", "500", "")
+              ],
+              "2025": [
+                mkRow("Janeiro", "500", "500", "500", "500", "500"),
+                mkRow("Fevereiro", "500", "500", "500", "500", ""),
+                mkRow("Março", "", "", "600", "600", ""),
+                mkRow("Abril", "600", "600", "600", "600", ""),
+                mkRow("Maio", "600", "600", "600", "600", "600"),
+                mkRow("Junho", "600", "600", "600", "600", ""),
+                mkRow("Julho", "600", "600", "600", "600", ""),
+                mkRow("Agosto", "600", "600", "600", "600", "600"),
+                mkRow("Setembro", "600", "600", "600", "600", ""),
+                mkRow("Outubro", "600", "600", "600", "600", "600"),
+                mkRow("Novembro", "600", "600", "600", "600", ""),
+                mkRow("Dezembro", "600", "600", "600", "600", "")
+              ],
+              "2026": [
+                mkRow("Janeiro", "600", "600", "600", "600", "600"),
+                mkRow("Fevereiro", "600", "600", "600", "600", ""),
+                mkRow("Março", "600", "600", "600", "600", ""),
+                mkRow("Abril", "600", "600", "500", "600", ""),
+                mkRow("Maio", "700", "650", "650", "650", ""),
+                mkRow("Junho", "DISPONIVEL", "DISPONIVEL", "600", "600", ""),
+                mkRow("Julho", "600", "600", "600", "600", "600"),
+                mkRow("Agosto", "600", "600", "", "", ""),
+                mkRow("Setembro", "", "", "600", "600", "600"),
+                mkRow("Outubro", "", "", "", "", ""),
+                mkRow("Novembro", "", "", "", "", ""),
+                mkRow("Dezembro", "", "", "", "", "")
+              ]
+            },
+            maintenances: [
+              { date: "", desc: "Seguro Anual", km: "", value: 1500 },
+              { date: "", desc: "IPVA Anual", km: "", value: 1200 },
+              { date: "", desc: "Manutenção (sem descrição)", km: "", value: 350 },
+              { date: "", desc: "Manutenção (sem descrição)", km: "", value: 774 },
+              { date: "", desc: "Manutenção (sem descrição)", km: "", value: 144 },
+              { date: "", desc: "Manutenção (sem descrição)", km: "", value: 640 },
+              { date: "", desc: "Manutenção (sem descrição)", km: "", value: 2000 },
+              { date: "", desc: "pneus 133 mil km", km: "133000", value: 1236 },
+              { date: "", desc: "manutencao/embreagem", km: "", value: 1800 },
+              { date: "", desc: "bateria/ coxim", km: "", value: 530 },
+              { date: "", desc: "Manutenção (sem descrição)", km: "", value: 55 },
+              { date: "", desc: "ar cond.", km: "", value: 450 },
+              { date: "", desc: "ar cond.", km: "", value: 750 },
+              { date: "11/03/26", desc: "oleo/ tampa val.", km: "", value: 900 },
+              { date: "23/03/26", desc: "bomba agua", km: "", value: 750 },
+              { date: "01/04/26", desc: "vazavemto carter", km: "", value: 850 },
+              { date: "04/05/26", desc: "troca oleo", km: "", value: 250 },
+              { date: "01/06", desc: "2 amortecedor/ bucha balanca/coxim", km: "", value: 660 },
+              { date: "01/06", desc: "2 pneus/ rlamento dia. Esq./ geometria", km: "", value: 700 },
+              { date: "16/07", desc: "troca de oleo/ caixa", km: "166000", value: 230 }
+            ]
+          },
+          {
+            id: "mobi-2023",
+            name: "MOBI LIKE 2023",
+            plate: "",
+            km: "41308",
+            costPrice: 37379,
+            fipeValue: 0,
+            fipeCode: "",
+            fipeLastMonth: "",
+            fipeStatus: "",
+            years: {
+              "2026": [
+                mkRow("Janeiro", "", "", "", "", ""),
+                mkRow("Fevereiro", "650", "650", "650", "650", ""),
+                mkRow("Março", "650", "650", "650", "650", ""),
+                mkRow("Abril", "650", "500", "650", "650", "650"),
+                mkRow("Maio", "650", "650", "650", "650", ""),
+                mkRow("Junho", "650", "650", "650", "", ""),
+                mkRow("Julho", "650", "650", "650", "650", "650"),
+                mkRow("Agosto", "650", "650", "600", "600", ""),
+                mkRow("Setembro", "600", "600", "600", "600", ""),
+                mkRow("Outubro", "600", "600", "600", "600", "600"),
+                mkRow("Novembro", "600", "600", "600", "650", ""),
+                mkRow("Dezembro", "650", "650", "", "", "")
+              ]
+            },
+            maintenances: [
+              { date: "", desc: "Seguro Anual", km: "", value: 2074.8 },
+              { date: "", desc: "IPVA Anual", km: "", value: 1500 },
+              { date: "03/02/26", desc: "Pivo Esq. Pastilha diant. Fluido freio", km: "", value: 350 },
+              { date: "16/03/26", desc: "troca de oleo/ pastilha traseira", km: "", value: 650 },
+              { date: "17/04/26", desc: "3 pneus usados", km: "", value: 400 },
+              { date: "28/05", desc: "reset modulo", km: "", value: 700 },
+              { date: "01/06", desc: "bomba agua/ tubo/troca de oleo", km: "", value: 800 },
+              { date: "30/07", desc: "troca de piv esquerdo", km: "70200", value: 120 },
+              { date: "30/07", desc: "troca de 4 pneus", km: "70200", value: 1380 },
+              { date: "02/09/26", desc: "coxim amortecedores dianteiro/ rolamento diant. Direito", km: "", value: 817 },
+              { date: "18/11/26", desc: "troca de oleo/rodizio/balan.geome.", km: "", value: 350 }
+            ]
+          }
+        ]
+      };
+
+      var brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+
+      function el(tag, className, text) {
+        var node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined && text !== null) node.textContent = String(text);
+        return node;
+      }
+
+      function clone(obj) {
+        return JSON.parse(JSON.stringify(obj));
+      }
+
+      function currentMonthKey() {
+        var d = new Date();
+        var m = String(d.getMonth() + 1).padStart(2, "0");
+        return d.getFullYear() + "-" + m;
+      }
+
+      function parseNum(v) {
+        if (v === null || v === undefined) return 0;
+        var s = String(v).trim();
+        if (!s) return 0;
+        if (s.indexOf("R$") !== -1) {
+          s = s.replace(/[^\d,.-]/g, "").replace(/\./g, "").replace(",", ".");
+        } else if (s.indexOf(",") !== -1 && s.indexOf(".") !== -1) {
+          s = s.replace(/\./g, "").replace(",", ".");
+        } else {
+          s = s.replace(",", ".");
+        }
+        var n = Number(s);
+        return Number.isFinite(n) ? n : 0;
+      }
+
+      function migrateCar(car) {
+        if (!Array.isArray(car.maintenances)) car.maintenances = [];
+        if (!car.years || typeof car.years !== "object") car.years = {};
+        if (car.name) {
+          var kmMatch = String(car.name).match(/\bKM\s*([\d.]+)/i);
+          if (kmMatch) {
+            if (!car.km) car.km = kmMatch[1].replace(/\./g, "");
+            car.name = String(car.name).replace(/\s*\bKM\s*[\d.]+/i, "").trim();
+          }
+        }
+        if (car.km === undefined) car.km = "";
+        if (car.plate === undefined) car.plate = "";
+        if (car.weeklyDefault !== undefined) delete car.weeklyDefault;
+        if (car.fipeValue === undefined) car.fipeValue = 0;
+        if (car.fipeCode === undefined) car.fipeCode = "";
+        if (car.fipeModelYear !== undefined) delete car.fipeModelYear;
+        if (car.fipeLastMonth === undefined) car.fipeLastMonth = "";
+        if (car.fipeStatus === undefined) car.fipeStatus = "";
+
+        if (parseNum(car.insuranceAnnual) > 0) {
+          car.maintenances.unshift({
+            date: "",
+            desc: "Seguro Anual",
+            km: "",
+            value: parseNum(car.insuranceAnnual)
+          });
+          delete car.insuranceAnnual;
+        }
+        if (parseNum(car.ipvaAnnual) > 0) {
+          car.maintenances.unshift({
+            date: "",
+            desc: "IPVA Anual",
+            km: "",
+            value: parseNum(car.ipvaAnnual)
+          });
+          delete car.ipvaAnnual;
+        }
+
+        car.maintenances.forEach(function (m) {
+          if (m.date === undefined) m.date = "";
+          if (m.km === undefined) m.km = "";
+        });
+
+        Object.keys(car.years || {}).forEach(function (yr) {
+          if (!Array.isArray(car.years[yr])) {
+            car.years[yr] = [];
+            return;
+          }
+          car.years[yr].forEach(function (row) {
+            if (!Array.isArray(row.weeks)) {
+              row.weeks = ["", "", "", "", ""];
+            }
+            if (!Array.isArray(row.payDays)) {
+              row.payDays = ["", "", "", "", ""];
+            }
+          });
+        });
+      }
+
+      function loadState() {
+        try {
+          var raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return clone(INITIAL_DATA);
+          var parsed = JSON.parse(raw);
+          if (!parsed || !Array.isArray(parsed.cars) || parsed.cars.length === 0) {
+            return clone(INITIAL_DATA);
+          }
+          parsed.cars.forEach(migrateCar);
+          return parsed;
+        } catch (err) {
+          return clone(INITIAL_DATA);
+        }
+      }
+
+      var state = loadState();
+
+      function saveState(customMsg) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          document.getElementById("saveStatus").textContent =
+            customMsg || "Salvo no navegador às " + new Date().toLocaleTimeString("pt-BR");
+        } catch (err) {
+          document.getElementById("saveStatus").textContent = "Modo sem salvamento local";
+        }
+      }
+
+      function calcCarTotals(car) {
+        var totalRent = 0;
+        Object.keys(car.years || {}).forEach(function (yr) {
+          car.years[yr].forEach(function (row) {
+            row.weeks.forEach(function (w) {
+              totalRent += parseNum(w);
+            });
+          });
+        });
+        var totalExpenses = car.maintenances.reduce(function (acc, m) {
+          return acc + parseNum(m.value);
+        }, 0);
+        var operational = totalRent - totalExpenses;
+        var balanceAfterCost = operational - parseNum(car.costPrice);
+        return {
+          totalRent: totalRent,
+          totalExpenses: totalExpenses,
+          operational: operational,
+          balanceAfterCost: balanceAfterCost
+        };
+      }
+
+      function fetchWithTimeout(url, ms) {
+        var ctrl = new AbortController();
+        var timer = setTimeout(function () {
+          ctrl.abort();
+        }, ms);
+        return fetch(url, { signal: ctrl.signal }).finally(function () {
+          clearTimeout(timer);
+        });
+      }
+
+      function updateCarFipe(car, force) {
+        var code = String(car.fipeCode || "").trim();
+        var fullName = String(car.name || "").trim();
+        var monthNow = currentMonthKey();
+        if (!code || !fullName) return Promise.resolve(false);
+        if (!force && car.fipeLastMonth === monthNow && parseNum(car.fipeValue) > 0) {
+          return Promise.resolve(false);
+        }
+
+        var yearsUrl =
+          "https://fipe.parallelum.com.br/api/v2/cars/" +
+          encodeURIComponent(code) +
+          "/years";
+
+        return fetchWithTimeout(yearsUrl, 4000)
+          .then(function (res) {
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            return res.json();
+          })
+          .then(function (years) {
+            if (!Array.isArray(years) || years.length === 0) {
+              throw new Error("Versão não encontrada");
+            }
+            var chosen = pickYearOption(years, fullName);
+
+            var detailUrl =
+              "https://fipe.parallelum.com.br/api/v2/cars/" +
+              encodeURIComponent(code) +
+              "/years/" +
+              encodeURIComponent(chosen.code);
+
+            return fetchWithTimeout(detailUrl, 4000);
+          })
+          .then(function (res) {
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            return res.json();
+          })
+          .then(function (data) {
+            var val = parseNum(data && data.price);
+            if (val <= 0) throw new Error("Valor inválido");
+            car.fipeValue = val;
+            car.fipeLastMonth = monthNow;
+            var label = [data.model, data.modelYear].filter(Boolean).join(" ");
+            car.fipeStatus =
+              "Atualizado em " +
+              monthNow +
+              (label ? " (" + label : " (") +
+              (data.referenceMonth ? ", ref. " + data.referenceMonth : "") +
+              ")";
+            saveState();
+            return true;
+          })
+          .catch(function (err) {
+            car.fipeStatus =
+              err && err.name === "AbortError"
+                ? "Tempo limite (4s) ao consultar FIPE"
+                : "Não foi possível consultar FIPE agora";
+            saveState();
+            return false;
+          });
+      }
+
+      function scheduleMonthlyFipeSync() {
+        var monthNow = currentMonthKey();
+        var pending = state.cars.filter(function (c) {
+          return (
+            String(c.fipeCode || "").trim() &&
+            String(c.name || "").trim() &&
+            (c.fipeLastMonth !== monthNow || parseNum(c.fipeValue) <= 0)
+          );
+        });
+        if (pending.length === 0) return;
+
+        setTimeout(function () {
+          Promise.all(
+            pending.map(function (c) {
+              return updateCarFipe(c, false);
+            })
+          ).then(function (results) {
+            if (results.some(Boolean)) {
+              render();
+            }
+          });
+        }, 120);
+      }
+
+      function buildSummaryGrid(items) {
+        var grid = el("section", "grid-cards");
+        items.forEach(function (item) {
+          var card = el("div", "card");
+          card.appendChild(el("div", "label", item.label));
+          card.appendChild(el("div", "value " + (item.cls || ""), item.value));
+          grid.appendChild(card);
+        });
+        return grid;
+      }
+
+      function carSummaryItems(car, t) {
+        return [
+          { label: "Preço de custo", value: brl.format(car.costPrice) },
+          { label: "Total aluguel", value: brl.format(t.totalRent), cls: "pos" },
+          { label: "Despesas totais", value: brl.format(t.totalExpenses) },
+          {
+            label: "Resultado operacional",
+            value: brl.format(t.operational),
+            cls: t.operational >= 0 ? "pos" : "neg"
+          },
+          {
+            label: "Saldo após custo",
+            value: brl.format(t.balanceAfterCost),
+            cls: t.balanceAfterCost >= 0 ? "pos" : "neg"
+          }
+        ];
+      }
+
+      function renderMainTabs() {
+        var nav = document.getElementById("mainTabs");
+        nav.innerHTML = "";
+
+        var bResumo = el(
+          "button",
+          "tab" + (state.activeTab === "resumo" ? " active" : ""),
+          "Resumo Geral"
+        );
+        bResumo.type = "button";
+        bResumo.onclick = function () {
+          state.activeTab = "resumo";
+          saveState();
+          render();
+        };
+        nav.appendChild(bResumo);
+
+        state.cars.forEach(function (car) {
+          var btn = el(
+            "button",
+            "tab" + (state.activeTab === car.id ? " active" : ""),
+            car.name
+          );
+          btn.type = "button";
+          btn.onclick = function () {
+            state.activeTab = car.id;
+            saveState();
+            render();
+          };
+          nav.appendChild(btn);
+        });
+      }
+
+      function renderOverview(container) {
+        var sumCost = 0;
+        var sumFipe = 0;
+        var sumRent = 0;
+        var sumExp = 0;
+
+        var table = el("table");
+        var thead = el("thead");
+        var hrow = el("tr");
+        [
+          "Veículo",
+          "Placa",
+          "FIPE",
+          "Preço de custo",
+          "Total aluguel",
+          "Despesas totais",
+          "Resultado operacional",
+          "Saldo após custo"
+        ].forEach(function (h) {
+          hrow.appendChild(el("th", "", h));
+        });
+        thead.appendChild(hrow);
+        table.appendChild(thead);
+
+        var tbody = el("tbody");
+        state.cars.forEach(function (car) {
+          var t = calcCarTotals(car);
+          var fipeNum = parseNum(car.fipeValue);
+          sumCost += parseNum(car.costPrice);
+          sumFipe += fipeNum;
+          sumRent += t.totalRent;
+          sumExp += t.totalExpenses;
+
+          var tr = el("tr");
+          var tdName = el("td");
+          tdName.appendChild(el("strong", "", car.name));
+          tr.appendChild(tdName);
+          tr.appendChild(el("td", "", car.plate ? String(car.plate).trim() : "—"));
+          tr.appendChild(el("td", "", fipeNum > 0 ? brl.format(fipeNum) : "—"));
+          tr.appendChild(el("td", "", brl.format(car.costPrice)));
+          tr.appendChild(el("td", "pos", brl.format(t.totalRent)));
+          tr.appendChild(el("td", "", brl.format(t.totalExpenses)));
+          tr.appendChild(
+            el("td", t.operational >= 0 ? "pos" : "neg", brl.format(t.operational))
+          );
+          tr.appendChild(
+            el(
+              "td",
+              t.balanceAfterCost >= 0 ? "pos" : "neg",
+              brl.format(t.balanceAfterCost)
+            )
+          );
+          tbody.appendChild(tr);
+        });
+        table.appendChild(tbody);
+
+        var totalOp = sumRent - sumExp;
+        var totalBal = totalOp - sumCost;
+
+        container.appendChild(
+          buildSummaryGrid([
+            { label: "Investimento total", value: brl.format(sumCost) },
+            { label: "FIPE total da frota", value: brl.format(sumFipe) },
+            { label: "Aluguel total da frota", value: brl.format(sumRent), cls: "pos" },
+            { label: "Despesas totais", value: brl.format(sumExp) },
+            {
+              label: "Resultado operacional",
+              value: brl.format(totalOp),
+              cls: totalOp >= 0 ? "pos" : "neg"
+            },
+            {
+              label: "Saldo após custo",
+              value: brl.format(totalBal),
+              cls: totalBal >= 0 ? "pos" : "neg"
+            }
+          ])
+        );
+
+        var card = el("section", "card");
+        var head = el("div", "section-head");
+        head.appendChild(el("h2", "", "Comparativo por veículo"));
+        card.appendChild(head);
+        var wrap = el("div", "table-wrap");
+        wrap.appendChild(table);
+        card.appendChild(wrap);
+        container.appendChild(card);
+      }
+
+      function renderCarView(container, car) {
+        var summaryEl = buildSummaryGrid(carSummaryItems(car, calcCarTotals(car)));
+        container.appendChild(summaryEl);
+
+        function refreshSummary() {
+          var updated = buildSummaryGrid(carSummaryItems(car, calcCarTotals(car)));
+          container.replaceChild(updated, summaryEl);
+          summaryEl = updated;
+        }
+
+        var card = el("section", "card");
+        var subtabs = el("div", "subtabs");
+        var subContent = el("div");
+        var activeSub = state.activeSubTab || "alugueis";
+
+        var defs = [
+          { key: "alugueis", label: "Aluguéis semanais (Q1–Q5)" },
+          { key: "manutencoes", label: "Manutenções/Custos" },
+          { key: "dados", label: "Dados do veículo" }
+        ];
+
+        defs.forEach(function (d) {
+          var btn = el(
+            "button",
+            "subtab" + (activeSub === d.key ? " active" : ""),
+            d.label
+          );
+          btn.type = "button";
+          btn.onclick = function () {
+            state.activeSubTab = d.key;
+            saveState();
+            render();
+          };
+          subtabs.appendChild(btn);
+        });
+
+        card.appendChild(subtabs);
+        card.appendChild(subContent);
+        container.appendChild(card);
+
+        if (activeSub === "alugueis") {
+          renderWeeksSubTab(subContent, car, refreshSummary);
+        } else if (activeSub === "manutencoes") {
+          renderMaintSubTab(subContent, car, refreshSummary);
+        } else {
+          renderParamsSubTab(subContent, car, refreshSummary);
+        }
+      }
+
+      function parseMonthYear(text) {
+        var parts = String(text || "")
+          .trim()
+          .split(/[\s\/\-]+/)
+          .filter(Boolean);
+        if (parts.length < 2) return null;
+        var mKey = normText(parts[0]);
+        var month = MONTH_MAP[mKey];
+        var year = parts[parts.length - 1];
+        if (year.length === 2 && /^\d{2}$/.test(year)) year = "20" + year;
+        if (!month || !/^\d{4}$/.test(year)) return null;
+        return { month: month, year: year };
+      }
+
+      function renderWeeksSubTab(target, car, refreshSummary) {
+        target.innerHTML = "";
+
+        var box = el("div", "launch-box");
+        var form = el("form", "form-row");
+        form.style.marginBottom = "0";
+
+        var fMY = el("div", "field");
+        fMY.appendChild(el("label", "", "Mês / Ano"));
+        var iMY = el("input");
+        iMY.type = "text";
+        iMY.placeholder = "Ex.: Dezembro / 2026 ou 12/2026";
+        iMY.required = true;
+        fMY.appendChild(iMY);
+
+        var fWk = el("div", "field");
+        fWk.style.maxWidth = "130px";
+        fWk.appendChild(el("label", "", "Semana"));
+        var sWk = el("select");
+        ["Q1", "Q2", "Q3", "Q4", "Q5"].forEach(function (q, idx) {
+          var opt = el("option", "", q);
+          opt.value = String(idx);
+          sWk.appendChild(opt);
+        });
+        fWk.appendChild(sWk);
+
+        var fDay = el("div", "field");
+        fDay.style.maxWidth = "160px";
+        fDay.appendChild(el("label", "", "Dia do Pagamento"));
+        var iDay = el("input");
+        iDay.type = "text";
+        iDay.placeholder = "Ex.: 10";
+        fDay.appendChild(iDay);
+
+        var fVal = el("div", "field");
+        fVal.style.maxWidth = "160px";
+        fVal.appendChild(el("label", "", "Valor"));
+        var iVal = el("input");
+        iVal.type = "text";
+        iVal.placeholder = "Ex.: 600 ou DISPONIVEL";
+        fVal.appendChild(iVal);
+
+        var submit = el("button", "primary", "Lançar");
+        submit.type = "submit";
+
+        form.appendChild(fMY);
+        form.appendChild(fWk);
+        form.appendChild(fDay);
+        form.appendChild(fVal);
+        form.appendChild(submit);
+
+        form.onsubmit = function (e) {
+          e.preventDefault();
+          var parsed = parseMonthYear(iMY.value);
+          if (!parsed) {
+            alert("Informe Mês / Ano válido (ex.: Dezembro / 2026 ou 12/2026).");
+            return;
+          }
+          if (!car.years[parsed.year]) {
+            car.years[parsed.year] = MONTHS.map(function (m) {
+              return mkRow(m, "", "", "", "", "");
+            });
+          }
+          var row = car.years[parsed.year].find(function (r) {
+            return r.month === parsed.month;
+          });
+          if (!row) {
+            row = mkRow(parsed.month, "", "", "", "", "");
+            car.years[parsed.year].push(row);
+          }
+          var wIdx = Number(sWk.value);
+          row.weeks[wIdx] = iVal.value.trim();
+          row.payDays[wIdx] = iDay.value.trim();
+          saveState();
+          refreshSummary();
+          renderWeeksSubTab(target, car, refreshSummary);
+        };
+
+        box.appendChild(form);
+        target.appendChild(box);
+
+        var table = el("table");
+        var thead = el("thead");
+        var hrow = el("tr");
+        ["Mês", "Q1", "Q2", "Q3", "Q4", "Q5", "Total Mês"].forEach(function (h) {
+          hrow.appendChild(el("th", "", h));
+        });
+        thead.appendChild(hrow);
+        table.appendChild(thead);
+
+        var tbody = el("tbody");
+        Object.keys(car.years)
+          .sort(function (a, b) {
+            return (parseInt(b, 10) || 0) - (parseInt(a, 10) || 0);
+          })
+          .forEach(function (year) {
+            var banner = el("tr", "year-banner");
+            var btd = el("td", "", year);
+            btd.colSpan = 7;
+            banner.appendChild(btd);
+            tbody.appendChild(banner);
+
+            var sortedRows = car.years[year].slice().sort(function (a, b) {
+              return rowSortKey(year, b) - rowSortKey(year, a);
+            });
+
+            var yrRent = 0;
+            sortedRows.forEach(function (row) {
+              var tr = el("tr");
+              tr.appendChild(el("td", "", row.month));
+              var mSum = 0;
+
+              row.weeks.forEach(function (w, wIdx) {
+                var valStr = String(w || "").trim();
+                var isDisp = valStr.toUpperCase() === "DISPONIVEL";
+                var num = parseNum(valStr);
+                mSum += num;
+
+                var td = el("td", "clickable" + (isDisp ? " disponivel" : ""));
+                if (isDisp) {
+                  td.textContent = "DISPONIVEL";
+                } else if (valStr) {
+                  td.textContent = num > 0 ? brl.format(num) : valStr;
+                } else {
+                  td.textContent = "—";
+                }
+                if (row.payDays && row.payDays[wIdx]) {
+                  td.appendChild(el("span", "pay-day", "Dia " + row.payDays[wIdx]));
+                }
+                td.onclick = function () {
+                  iMY.value = row.month + " / " + year;
+                  sWk.value = String(wIdx);
+                  iDay.value = (row.payDays && row.payDays[wIdx]) || "";
+                  iVal.value = valStr;
+                  iVal.focus();
+                };
+                tr.appendChild(td);
+              });
+
+              yrRent += mSum;
+              var tdTot = el("td");
+              tdTot.appendChild(el("strong", "", brl.format(mSum)));
+              tr.appendChild(tdTot);
+              tbody.appendChild(tr);
+            });
+
+            var totalRow = el("tr", "year-total");
+            var tLabel = el("td", "", "Subtotal " + year);
+            tLabel.colSpan = 6;
+            totalRow.appendChild(tLabel);
+            totalRow.appendChild(el("td", "", brl.format(yrRent)));
+            tbody.appendChild(totalRow);
+          });
+
+        table.appendChild(tbody);
+        var wrap = el("div", "table-wrap");
+        wrap.appendChild(table);
+        target.appendChild(wrap);
+        target.appendChild(
+          el("div", "note", "Ordenado do mais recente para o mais antigo. Clique em qualquer célula Q1–Q5 para carregar no formulário acima.")
+        );
+      }
+
+      function renderMaintSubTab(target, car, refreshSummary) {
+        target.innerHTML = "";
+        var totals = calcCarTotals(car);
+        var head = el("div", "section-head");
+        head.appendChild(el("h2", "", "Manutenções / Custos"));
+        head.appendChild(el("strong", "", "Subtotal: " + brl.format(totals.totalExpenses)));
+        target.appendChild(head);
+
+        var form = el("form", "form-row");
+
+        var fDate = el("div", "field");
+        fDate.style.maxWidth = "140px";
+        fDate.appendChild(el("label", "", "Data"));
+        var iDate = el("input");
+        iDate.type = "text";
+        iDate.placeholder = "dd/mm/aa";
+        fDate.appendChild(iDate);
+
+        var fDesc = el("div", "field");
+        fDesc.style.flex = "2";
+        fDesc.appendChild(el("label", "", "Descrição"));
+        var iDesc = el("input");
+        iDesc.type = "text";
+        iDesc.required = true;
+        iDesc.placeholder = "Ex.: troca de óleo, parcela seguro ou IPVA";
+        fDesc.appendChild(iDesc);
+
+        var fKm = el("div", "field");
+        fKm.style.maxWidth = "130px";
+        fKm.appendChild(el("label", "", "KM"));
+        var iKm = el("input");
+        iKm.type = "text";
+        iKm.placeholder = "Ex.: 85000";
+        fKm.appendChild(iKm);
+
+        var fVal = el("div", "field");
+        fVal.style.maxWidth = "150px";
+        fVal.appendChild(el("label", "", "Valor (R$)"));
+        var iVal = el("input");
+        iVal.type = "number";
+        iVal.step = "0.01";
+        iVal.min = "0";
+        iVal.required = true;
+        fVal.appendChild(iVal);
+
+        var submit = el("button", "primary", "Adicionar");
+        submit.type = "submit";
+        form.appendChild(fDate);
+        form.appendChild(fDesc);
+        form.appendChild(fKm);
+        form.appendChild(fVal);
+        form.appendChild(submit);
+
+        form.onsubmit = function (e) {
+          e.preventDefault();
+          var desc = iDesc.value.trim();
+          if (!desc) return;
+          car.maintenances.push({
+            date: iDate.value.trim(),
+            desc: desc,
+            km: iKm.value.trim(),
+            value: parseNum(iVal.value)
+          });
+          saveState();
+          refreshSummary();
+          renderMaintSubTab(target, car, refreshSummary);
+        };
+        target.appendChild(form);
+
+        var table = el("table");
+        var thead = el("thead");
+        var hrow = el("tr");
+        ["Data", "Descrição", "KM", "Valor", ""].forEach(function (h) {
+          hrow.appendChild(el("th", "", h));
+        });
+        thead.appendChild(hrow);
+        table.appendChild(thead);
+
+        var orderedMaint = car.maintenances
+          .map(function (m, idx) {
+            return { item: m, idx: idx, sortKey: parseDateSortKey(m.date) };
+          })
+          .sort(function (a, b) {
+            if (b.sortKey !== a.sortKey) return b.sortKey - a.sortKey;
+            return b.idx - a.idx;
+          });
+
+        var tbody = el("tbody");
+        orderedMaint.forEach(function (entry) {
+          var m = entry.item;
+          var idx = entry.idx;
+          var tr = el("tr");
+          tr.appendChild(el("td", "", m.date || ""));
+          tr.appendChild(el("td", "", m.desc));
+          tr.appendChild(el("td", "", m.km || ""));
+          tr.appendChild(el("td", "", brl.format(m.value)));
+          var tdAct = el("td");
+          var del = el("button", "danger", "Excluir");
+          del.type = "button";
+          del.onclick = function () {
+            car.maintenances.splice(idx, 1);
+            saveState();
+            refreshSummary();
+            renderMaintSubTab(target, car, refreshSummary);
+          };
+          tdAct.appendChild(del);
+          tr.appendChild(tdAct);
+          tbody.appendChild(tr);
+        });
+        table.appendChild(tbody);
+
+        var wrap = el("div", "table-wrap");
+        wrap.appendChild(table);
+        target.appendChild(wrap);
+      }
+
+      function renderParamsSubTab(target, car, refreshSummary) {
+        target.innerHTML = "";
+        var grid = el("div", "form-grid");
+        var fields = [
+          { label: "Nome do veículo", key: "name", type: "text", placeholder: "Ex.: KWID ZEN 2019" },
+          { label: "Placa", key: "plate", type: "text", placeholder: "ABC1D23", upper: true },
+          { label: "KM", key: "km", type: "text", placeholder: "Ex.: 81000" },
+          { label: "Preço de custo (R$)", key: "costPrice", type: "number", step: "0.01", isNum: true },
+          { label: "Código FIPE", key: "fipeCode", type: "text", placeholder: "Ex.: 025266-2" },
+          { label: "FIPE (R$)", key: "fipeValue", type: "number", step: "0.01", isNum: true }
+        ];
+
+        var statusEl = el("div", "note", "");
+
+        function refreshFipeNote() {
+          var fullName = String(car.name || "").trim();
+          if (car.fipeStatus) {
+            statusEl.textContent = car.fipeStatus;
+          } else if (car.fipeCode && fullName) {
+            statusEl.textContent =
+              "Busca automática usando \"" +
+              fullName +
+              "\" (1x por mês ao abrir, limite de 4s).";
+          } else {
+            statusEl.textContent =
+              "Preencha o Nome do veículo e o Código FIPE para atualizar 1x por mês.";
+          }
+        }
+
+        fields.forEach(function (f) {
+          var wrap = el("div", "field");
+          wrap.appendChild(el("label", "", f.label));
+          var inp = el("input");
+          inp.type = f.type;
+          if (f.step) inp.step = f.step;
+          if (f.placeholder) inp.placeholder = f.placeholder;
+          inp.value = car[f.key] !== undefined ? car[f.key] : "";
+          inp.addEventListener("input", function () {
+            var v = inp.value;
+            if (f.upper) {
+              v = v.toUpperCase();
+              inp.value = v;
+            }
+            car[f.key] = f.isNum ? parseNum(v) : v;
+            if (f.key === "fipeCode" || f.key === "name") {
+              car.fipeLastMonth = "";
+              car.fipeStatus = "";
+              refreshFipeNote();
+            }
+            saveState();
+            renderMainTabs();
+            refreshSummary();
+          });
+          wrap.appendChild(inp);
+          grid.appendChild(wrap);
+        });
+        target.appendChild(grid);
+
+        var fipeBox = el("div", "fipe-box");
+        refreshFipeNote();
+        fipeBox.appendChild(statusEl);
+
+        var btnSync = el("button", "", "Atualizar FIPE agora");
+        btnSync.type = "button";
+        btnSync.onclick = function () {
+          if (!String(car.fipeCode || "").trim()) {
+            alert("Preencha o Código FIPE primeiro.");
+            return;
+          }
+          if (!String(car.name || "").trim()) {
+            alert("Preencha o Nome do veículo primeiro.");
+            return;
+          }
+          btnSync.disabled = true;
+          btnSync.textContent = "Consultando...";
+          updateCarFipe(car, true).then(function () {
+            render();
+          });
+        };
+        fipeBox.appendChild(btnSync);
+        target.appendChild(fipeBox);
+      }
+
+      function render() {
+        renderMainTabs();
+        var container = document.getElementById("viewContainer");
+        container.innerHTML = "";
+        if (state.activeTab === "resumo") {
+          renderOverview(container);
+          return;
+        }
+        var car =
+          state.cars.find(function (c) {
+            return c.id === state.activeTab;
+          }) || state.cars[0];
+        state.activeTab = car.id;
+        renderCarView(container, car);
+      }
+
+      document.getElementById("btnAddCar").onclick = function () {
+        var name = (prompt("Nome do novo veículo (ex.: ONIX 2022):") || "").trim();
+        if (!name) return;
+        var id = "car-" + Date.now();
+        state.cars.push({
+          id: id,
+          name: name,
+          plate: "",
+          km: "",
+          costPrice: 0,
+          fipeValue: 0,
+          fipeCode: "",
+          fipeLastMonth: "",
+          fipeStatus: "",
+          years: {
+            "2026": MONTHS.map(function (m) {
+              return mkRow(m, "", "", "", "", "");
+            })
+          },
+          maintenances: []
+        });
+        state.activeTab = id;
+        state.activeSubTab = "alugueis";
+        saveState();
+        render();
+      };
+
+      document.getElementById("btnExportJson").onclick = function () {
+        var payload = {
+          app: "controle-frota",
+          version: 19,
+          exportedAt: new Date().toISOString(),
+          data: state
+        };
+        var blob = new Blob([JSON.stringify(payload, null, 2)], {
+          type: "application/json;charset=utf-8"
+        });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        var stamp = new Date().toISOString().slice(0, 10);
+        a.href = url;
+        a.download = "controle-frota-backup-" + stamp + ".json";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () {
+          URL.revokeObjectURL(url);
+        }, 1000);
+        saveState("Backup exportado às " + new Date().toLocaleTimeString("pt-BR"));
+      };
+
+      var importInput = document.getElementById("importFileInput");
+      document.getElementById("btnImportJson").onclick = function () {
+        importInput.value = "";
+        importInput.click();
+      };
+
+      importInput.addEventListener("change", function () {
+        var file = importInput.files && importInput.files[0];
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function () {
+          try {
+            var parsed = JSON.parse(String(reader.result || ""));
+            var candidate = parsed && parsed.data && Array.isArray(parsed.data.cars)
+              ? parsed.data
+              : parsed;
+            if (!candidate || !Array.isArray(candidate.cars) || candidate.cars.length === 0) {
+              alert("Arquivo inválido: não foram encontrados veículos no backup.");
+              return;
+            }
+            if (!confirm("Substituir os dados atuais pelos do arquivo de backup?")) {
+              return;
+            }
+            candidate.cars.forEach(migrateCar);
+            if (!candidate.activeTab) candidate.activeTab = candidate.cars[0].id;
+            if (!candidate.activeSubTab) candidate.activeSubTab = "alugueis";
+            state = candidate;
+            saveState("Backup importado às " + new Date().toLocaleTimeString("pt-BR"));
+            render();
+          } catch (err) {
+            alert("Não foi possível ler o arquivo JSON selecionado.");
+          }
+        };
+        reader.onerror = function () {
+          alert("Erro ao abrir o arquivo selecionado.");
+        };
+        reader.readAsText(file, "utf-8");
+      });
+
+      document.getElementById("btnReset").onclick = function () {
+        if (!confirm("Restaurar os dados originais da planilha e apagar alterações locais?")) {
+          return;
+        }
+        state = clone(INITIAL_DATA);
+        saveState();
+        render();
+      };
+
+      render();
+      scheduleMonthlyFipeSync();
+    })();
+  </script>
+</body>
+</html>
